@@ -8,7 +8,7 @@ kOS-WatchOS is a lightweight wearable product focused on glanceable information 
 
 ## Platform approach
 
-The wearable base and reference hardware are not yet selected. Evaluate supported Wear OS development paths and Android-based wearable prototypes without assuming that proprietary Google components can be replaced or redistributed. Do not claim a complete Wear OS replacement until platform licensing and technical requirements are proven.
+The initial development path is a Wear OS companion application, tested in the Wear OS emulator and on a proposed Pixel Watch 3 (45 mm, Wi-Fi) physical target. This does not imply a custom firmware path; proprietary Google components are not assumed replaceable or redistributable. Do not claim a complete Wear OS replacement until platform licensing and technical requirements are proven.
 
 ## Initial scope
 
@@ -20,7 +20,7 @@ The wearable base and reference hardware are not yet selected. Evaluate supporte
 
 ## Current status
 
-**Pre-alpha / target-selection phase.** No flashable watch image or production wearable OS is currently claimed.
+**Pre-alpha / app-validation phase.** The emulator plus Pixel Watch 3 is the proposed test setup and has not been acquired or qualified. No flashable watch image or production wearable OS is claimed.
 
 ## Shared foundations
 
