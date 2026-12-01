@@ -13,6 +13,10 @@ A native Wear OS companion for the kOS ecosystem.
 The foundation app establishes the kOS watch UI and build pipeline. Planned capabilities:
 
 - kOS status dashboard and theme foundation
+- Daily step counter with adjustable 8,000 / 10,000 / 12,000-step goals
+- Daily hydration tracker with locally saved progress
+- One-minute guided breathing coach
+- Flashlight, quick timer, and stopwatch
 - Phone pairing and connection status
 - Paired-phone notifications, actions, and quick replies
 - Media controls
