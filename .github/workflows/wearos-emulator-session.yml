@@ -7,6 +7,9 @@ on:
       - feat/watchos-foundation
     paths:
       - .github/workflows/wearos-emulator-session.yml
+      - settings.gradle.kts
+      - build.gradle.kts
+      - app/**
 
 permissions:
   contents: read
