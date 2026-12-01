@@ -2,6 +2,11 @@ name: kOS WatchOS cloud emulator
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - feat/watchos-foundation
+    paths:
+      - .github/workflows/wearos-emulator-session.yml
 
 permissions:
   contents: read
