@@ -151,10 +151,10 @@ jobs:
 
       - name: Start password-protected noVNC
         env:
-          KOS_EMULATOR_VNC_PASSWORD: \${{ secrets.KOS_EMULATOR_VNC_PASSWORD }}
+          KOS_EMULATOR_VNC_PASSWORD: ${{ secrets.KOS_EMULATOR_VNC_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KOS_EMULATOR_VNC_PASSWORD" ] || [ "\${#KOS_EMULATOR_VNC_PASSWORD}" -lt 6 ] || [ "\${#KOS_EMULATOR_VNC_PASSWORD}" -gt 8 ]; then
+          if [ -z "$KOS_EMULATOR_VNC_PASSWORD" ] || [ "${#KOS_EMULATOR_VNC_PASSWORD}" -lt 6 ] || [ "${#KOS_EMULATOR_VNC_PASSWORD}" -gt 8 ]; then
             echo "::error::Add KOS_EMULATOR_VNC_PASSWORD as a 6-8 character repository Actions secret."
             exit 1
           fi
@@ -174,7 +174,7 @@ jobs:
 
       - name: Start zrok HTTPS share
         env:
-          ZROK_TOKEN: \${{ secrets.ZROK_TOKEN }}
+          ZROK_TOKEN: ${{ secrets.ZROK_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "$ZROK_TOKEN" ]; then
