@@ -225,30 +225,38 @@ private fun WatchDashboard(batteryLevel: String) {
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             item {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
                     Text("kOS", color = KosAccent, style = MaterialTheme.typography.title1)
-                    Text("WATCHOS", color = KosMuted, style = MaterialTheme.typography.body2)
+                    Text("WATCHOS  •  0.2.0", color = KosMuted, style = MaterialTheme.typography.caption)
+                    Text("Your day at a glance", color = KosText, style = MaterialTheme.typography.body2)
                 }
             }
+            item { SectionLabel("DEVICE") }
             item {
                 StatusCard(
-                    title = "Phone connection",
+                    title = "PHONE",
                     value = "Not paired",
-                    detail = "PhoneOS pairing is coming next"
+                    detail = "Pairing will be available in a future update"
                 )
             }
             item {
                 StatusCard(
-                    title = "Watch battery",
+                    title = "WATCH BATTERY",
                     value = batteryLevel,
-                    detail = "Device status"
+                    detail = "Current device charge"
                 )
             }
+            item { SectionLabel("ACTIVITY") }
             item {
-                StatusCard(
-                    title = "Today's steps",
-                    value = if (permissionGranted) stepCount.toString() else "Permission needed",
-                    detail = if (permissionGranted) "Daily goal: $stepGoal steps" else "Allow activity recognition"
+                ProgressCard(
+                    title = "STEPS TODAY",
+                    value = if (permissionGranted) "%,d".format(Locale.US, stepCount) else "—",
+                    detail = if (permissionGranted) "Goal: %,d steps".format(Locale.US, stepGoal) else "Enable activity access to count steps",
+                    progress = if (permissionGranted) (stepCount.toFloat() / stepGoal).coerceIn(0f, 1f) else 0f
                 )
                 if (!permissionGranted) {
                     Button(onClick = {
@@ -262,6 +270,7 @@ private fun WatchDashboard(batteryLevel: String) {
                     habitPrefs.edit().putInt("step_goal", stepGoal).apply()
                 }) { Text("Goal: $stepGoal · Change") }
             }
+            item { SectionLabel("DAILY TOOLS") }
             item {
                 Card(onClick = {
                     waterGlasses += 1
@@ -300,6 +309,7 @@ private fun WatchDashboard(batteryLevel: String) {
                     }
                 }
             }
+            item { SectionLabel("QUICK TOOLS") }
             item {
                 FeatureCard(
                     title = "Flashlight",
@@ -351,28 +361,63 @@ private fun WatchDashboard(batteryLevel: String) {
                     }
                 }
             }
+            item { SectionLabel("COMING SOON") }
             item {
                 StatusCard(
-                    title = "Phone features",
+                    title = "PHONE FEATURES",
                     value = "Coming next",
                     detail = "Notifications · quick replies · media · find phone"
                 )
             }
             item {
                 StatusCard(
-                    title = "Personalization",
+                    title = "PERSONALIZATION",
                     value = "Coming next",
                     detail = "Watch faces · complications · quick tiles"
                 )
             }
             item {
                 Text(
-                    "kOS WatchOS 0.2.0",
+                    "Made for a glance. Built for your day.",
                     color = KosMuted,
-                    style = MaterialTheme.typography.body2,
-                    modifier = Modifier.padding(top = 4.dp)
+                    style = MaterialTheme.typography.caption,
+                    modifier = Modifier.padding(top = 10.dp, bottom = 18.dp)
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SectionLabel(label: String) {
+    Text(
+        label,
+        color = KosMuted,
+        style = MaterialTheme.typography.caption,
+        modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, bottom = 1.dp)
+    )
+}
+
+@Composable
+private fun ProgressCard(title: String, value: String, detail: String, progress: Float) {
+    Card(onClick = {}, modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(title, color = KosAccent, style = MaterialTheme.typography.caption)
+            Text(value, color = KosText, style = MaterialTheme.typography.title1)
+            Box(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                    .background(Color(0xFF39424F))
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(progress.coerceIn(0f, 1f))
+                        .background(KosAccent)
+                        .padding(vertical = 3.dp)
+                )
+            }
+            Text(detail, color = KosMuted, style = MaterialTheme.typography.caption)
         }
     }
 }
