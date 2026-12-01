@@ -50,15 +50,23 @@ jobs:
             "build-tools;35.0.0" \
             "emulator" \
             "system-images;android-35-ext15;android-wear;x86_64"
-          echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
-          mkdir -p "$HOME/.android/avd"
+          AVD_HOME="$HOME/.android/avd"
+          AVD_DIR="$AVD_HOME/kOS-WearOS.avd"
+          mkdir -p "$AVD_HOME"
+          export ANDROID_AVD_HOME="$AVD_HOME"
+          echo "ANDROID_AVD_HOME=$AVD_HOME" >> "$GITHUB_ENV"
           "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd \
             --name kOS-WearOS \
+            --path "$AVD_DIR" \
             --package "system-images;android-35-ext15;android-wear;x86_64" \
             --device "wearos_large_round" \
             --force
-          AVD_CONFIG="$HOME/.android/avd/kOS-WearOS.avd/config.ini"
-          cat >> "$AVD_CONFIG" <<'EOF'
+          if [ ! -f "$AVD_DIR/config.ini" ]; then
+            echo "::error::avdmanager did not create the expected AVD config at $AVD_DIR/config.ini."
+            find "$AVD_HOME" -maxdepth 3 -type f -name config.ini -print || true
+            exit 1
+          fi
+          cat >> "$AVD_DIR/config.ini" <<'EOF'
           hw.keyboard=yes
           hw.ramSize=2048
           hw.cpu.ncore=2
