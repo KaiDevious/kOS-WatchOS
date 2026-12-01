@@ -112,7 +112,6 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" \
             -avd kOS-WearOS \
             -port 5554 \
-            -window \
             -no-audio \
             -no-boot-anim \
             -gpu swiftshader_indirect \
