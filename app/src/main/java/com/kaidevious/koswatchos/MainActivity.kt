@@ -102,6 +102,13 @@ private fun WatchDashboard(batteryLevel: String) {
     var timerRunning by remember { mutableStateOf(false) }
     var stopwatchSeconds by remember { mutableIntStateOf(0) }
     var stopwatchRunning by remember { mutableStateOf(false) }
+    val habitPrefs = remember { context.getSharedPreferences("watch_habits", Context.MODE_PRIVATE) }
+    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    var waterGlasses by remember { mutableIntStateOf(if (habitPrefs.getString("water_date", null) == todayKey) habitPrefs.getInt("water_glasses", 0) else 0) }
+    var stepGoal by remember { mutableIntStateOf(habitPrefs.getInt("step_goal", 8000)) }
+    var breathingActive by remember { mutableStateOf(false) }
+    var breathingSeconds by remember { mutableIntStateOf(60) }
+    var breathingPhase by remember { mutableStateOf("Ready") }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -177,6 +184,25 @@ private fun WatchDashboard(batteryLevel: String) {
         }
     }
 
+    LaunchedEffect(Unit) {
+        if (habitPrefs.getString("water_date", null) != todayKey) {
+            habitPrefs.edit().putString("water_date", todayKey).putInt("water_glasses", 0).apply()
+            waterGlasses = 0
+        }
+    }
+
+    LaunchedEffect(breathingActive, breathingSeconds) {
+        if (breathingActive && breathingSeconds > 0) {
+            breathingPhase = if ((60 - breathingSeconds) % 8 < 4) "Breathe in" else "Breathe out"
+            delay(1000)
+            breathingSeconds -= 1
+            if (breathingSeconds == 0) {
+                breathingActive = false
+                breathingPhase = "Complete"
+            }
+        }
+    }
+
     if (torchOn) {
         Box(
             modifier = Modifier.fillMaxSize().background(Color.White)
@@ -222,13 +248,55 @@ private fun WatchDashboard(batteryLevel: String) {
                 StatusCard(
                     title = "Today's steps",
                     value = if (permissionGranted) stepCount.toString() else "Permission needed",
-                    detail = if (permissionGranted) "Counted on this watch" else "Allow activity recognition"
+                    detail = if (permissionGranted) "$stepGoal-step goal · ${(stepCount * 100 / stepGoal).coerceAtMost(100)}% complete" else "Allow activity recognition"
                 )
                 if (!permissionGranted) {
                     Button(onClick = {
                         permissionLauncher.launch(Manifest.permission.ACTIVITY_RECOGNITION)
                     }) {
                         Text("Enable steps")
+                    }
+                }
+                Button(onClick = {
+                    stepGoal = when (stepGoal) { 8000 -> 10000; 10000 -> 12000; else -> 8000 }
+                    habitPrefs.edit().putInt("step_goal", stepGoal).apply()
+                }) { Text("Goal: $stepGoal · Change") }
+            }
+            item {
+                Card(onClick = {
+                    waterGlasses += 1
+                    habitPrefs.edit().putString("water_date", todayKey).putInt("water_glasses", waterGlasses).apply()
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Hydration", color = KosAccent, style = MaterialTheme.typography.body2)
+                        Text("$waterGlasses / 8 glasses", color = KosText, style = MaterialTheme.typography.title3)
+                        Text("Tap to log a glass of water", color = KosMuted, style = MaterialTheme.typography.body2)
+                        Button(onClick = {
+                            waterGlasses = (waterGlasses - 1).coerceAtLeast(0)
+                            habitPrefs.edit().putInt("water_glasses", waterGlasses).apply()
+                        }) { Text("Undo") }
+                    }
+                }
+            }
+            item {
+                Card(onClick = {
+                    if (breathingActive) {
+                        breathingActive = false
+                        breathingPhase = "Paused"
+                    } else {
+                        if (breathingSeconds == 0) breathingSeconds = 60
+                        breathingActive = true
+                    }
+                }, modifier = Modifier.fillMaxWidth()) {
+                    Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Breathing coach", color = KosAccent, style = MaterialTheme.typography.body2)
+                        Text(breathingPhase, color = KosText, style = MaterialTheme.typography.title3)
+                        Text("$breathingSeconds seconds remaining · 4s in / 4s out", color = KosMuted, style = MaterialTheme.typography.body2)
+                        Button(onClick = {
+                            breathingActive = false
+                            breathingSeconds = 60
+                            breathingPhase = "Ready"
+                        }) { Text("Restart") }
                     }
                 }
             }
@@ -249,8 +317,8 @@ private fun WatchDashboard(batteryLevel: String) {
                         Text(if (timerSeconds > 0) formatTime(timerSeconds) else "Choose a timer", color = KosText, style = MaterialTheme.typography.title3)
                         RowActions(
                             actions = listOf("1 min", "5 min", "10 min"),
-                            onAction = { minutes ->
-                                timerSeconds = minutes * 60
+                            onAction = { preset ->
+                                timerSeconds = when (preset) { "1 min" -> 60; "5 min" -> 300; else -> 600 }
                                 timerRunning = true
                             }
                         )
@@ -299,7 +367,7 @@ private fun WatchDashboard(batteryLevel: String) {
             }
             item {
                 Text(
-                    "kOS WatchOS 0.1.0",
+                    "kOS WatchOS 0.2.0",
                     color = KosMuted,
                     style = MaterialTheme.typography.body2,
                     modifier = Modifier.padding(top = 4.dp)
