@@ -231,7 +231,7 @@ private fun WatchDashboard(batteryLevel: String) {
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text("kOS", color = KosAccent, style = MaterialTheme.typography.title1)
-                    Text("WATCHOS  •  0.2.0", color = KosMuted, style = MaterialTheme.typography.caption)
+                    Text("WATCHOS  •  0.2.0", color = KosMuted, style = MaterialTheme.typography.body2)
                     Text("Your day at a glance", color = KosText, style = MaterialTheme.typography.body2)
                 }
             }
@@ -380,7 +380,7 @@ private fun WatchDashboard(batteryLevel: String) {
                 Text(
                     "Made for a glance. Built for your day.",
                     color = KosMuted,
-                    style = MaterialTheme.typography.caption,
+                    style = MaterialTheme.typography.body2,
                     modifier = Modifier.padding(top = 10.dp, bottom = 18.dp)
                 )
             }
@@ -393,7 +393,7 @@ private fun SectionLabel(label: String) {
     Text(
         label,
         color = KosMuted,
-        style = MaterialTheme.typography.caption,
+        style = MaterialTheme.typography.body2,
         modifier = Modifier.fillMaxWidth().padding(start = 8.dp, top = 8.dp, bottom = 1.dp)
     )
 }
@@ -405,7 +405,7 @@ private fun ProgressCard(title: String, value: String, detail: String, progress:
             modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(title, color = KosAccent, style = MaterialTheme.typography.caption)
+            Text(title, color = KosAccent, style = MaterialTheme.typography.body2)
             Text(value, color = KosText, style = MaterialTheme.typography.title1)
             Box(
                 modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
@@ -417,7 +417,7 @@ private fun ProgressCard(title: String, value: String, detail: String, progress:
                         .padding(vertical = 3.dp)
                 )
             }
-            Text(detail, color = KosMuted, style = MaterialTheme.typography.caption)
+            Text(detail, color = KosMuted, style = MaterialTheme.typography.body2)
         }
     }
 }
