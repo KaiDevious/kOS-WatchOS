@@ -60,7 +60,7 @@ class MainActivity : ComponentActivity() {
                         item {
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text("kOS", color = KosAccent, style = MaterialTheme.typography.title1)
-                                Text("WATCHOS", color = KosMuted, style = MaterialTheme.typography.caption)
+                                Text("WATCHOS", color = KosMuted, style = MaterialTheme.typography.body2)
                             }
                         }
                         item {
@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
                             Text(
                                 "kOS WatchOS 0.1.0",
                                 color = KosMuted,
-                                style = MaterialTheme.typography.caption,
+                                style = MaterialTheme.typography.body2,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
                         }
@@ -116,9 +116,9 @@ private fun StatusCard(title: String, value: String, detail: String) {
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
-            Text(title, color = KosAccent, style = MaterialTheme.typography.caption)
+            Text(title, color = KosAccent, style = MaterialTheme.typography.body2)
             Text(value, color = KosText, style = MaterialTheme.typography.title3)
-            Text(detail, color = KosMuted, style = MaterialTheme.typography.caption)
+            Text(detail, color = KosMuted, style = MaterialTheme.typography.body2)
         }
     }
 }
