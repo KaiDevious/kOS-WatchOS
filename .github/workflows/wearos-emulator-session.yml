@@ -13,7 +13,7 @@ concurrency:
 jobs:
   emulator:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 60
     steps:
       - name: Check out kOS WatchOS
         uses: actions/checkout@v4
@@ -36,9 +36,6 @@ jobs:
         run: |
           set -euo pipefail
           SDK_ROOT="$ANDROID_HOME"
-          # sdkmanager exits after accepting the available licenses;
-          # yes may then receive SIGPIPE. Keep pipefail for the rest of the script,
-          # but let the pipeline status reflect sdkmanager rather than yes.
           set +o pipefail
           yes 2>/dev/null | "$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           set -o pipefail
@@ -56,8 +53,6 @@ jobs:
             --device "wearos_large_round" \
             --force
           AVD_CONFIG="$HOME/.android/avd/kOS-WearOS.avd/config.ini"
-          mkdir -p "$(dirname "$AVD_CONFIG")"
-          touch "$AVD_CONFIG"
           cat >> "$AVD_CONFIG" <<'EOF'
           hw.keyboard=yes
           hw.ramSize=2048
@@ -69,111 +64,152 @@ jobs:
 
       - name: Verify hardware acceleration
         run: |
-          if [ ! -e /dev/kvm ]; then
-            echo "::error::This runner does not expose KVM; refusing a very slow software Wear OS emulator."
-            exit 1
-          fi
+          set -euo pipefail
+          test -e /dev/kvm || { echo "::error::KVM is unavailable on this runner."; exit 1; }
           ls -l /dev/kvm
 
-      - name: Boot Wear OS and install kOS WatchOS
+      - name: Install display and VNC dependencies
         run: |
           set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y xvfb x11-utils x11vnc novnc websockify
-          Xvfb :99 -screen 0 1280x900x24 -ac >/tmp/xvfb.log 2>&1 &
-          echo $! > /tmp/xvfb.pid
+          sudo timeout 600 apt-get update
+          sudo timeout 600 apt-get install -y xvfb x11-utils x11vnc novnc websockify curl jq
+
+      - name: Boot Wear OS and install kOS WatchOS
+        timeout-minutes: 18
+        env:
+          ANDROID_SERIAL: emulator-5554
+        run: |
+          set -euo pipefail
           export DISPLAY=:99
+          Xvfb :99 -screen 0 1280x900x24 -ac >/tmp/xvfb.log 2>&1 &
+          echo $! >/tmp/xvfb.pid
           for i in $(seq 1 30); do
-            xdpyinfo -display :99 >/dev/null 2>&1 && break
+            if xdpyinfo -display :99 >/dev/null 2>&1; then break; fi
             sleep 1
           done
+          xdpyinfo -display :99 >/dev/null 2>&1 || {
+            cat /tmp/xvfb.log
+            echo "::error::Xvfb did not become ready."
+            exit 1
+          }
+
           "$ANDROID_HOME/emulator/emulator" \
             -avd kOS-WearOS \
+            -port 5554 \
             -window \
             -no-audio \
             -no-boot-anim \
             -gpu swiftshader_indirect \
             -accel on \
             -memory 2048 \
-            -no-snapshot \
+            -no-snapshot-load \
+            -no-snapshot-save \
+            -wipe-data \
             > /tmp/wear-emulator.log 2>&1 &
-          echo $! > /tmp/wear-emulator.pid
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          for i in $(seq 1 90); do
-            BOOT="$( "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true )"
-            [ "$BOOT" = "1" ] && break
-            sleep 5
-          done
-          if [ "$BOOT" != "1" ]; then
+          echo $! >/tmp/wear-emulator.pid
+
+          if ! timeout 180 "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 wait-for-device; then
+            echo "::error::ADB did not detect the Wear OS emulator within 3 minutes."
             cat /tmp/wear-emulator.log
-            echo "::error::Wear OS emulator failed to finish booting."
             exit 1
           fi
-          "$ANDROID_HOME/platform-tools/adb" install -r app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/platform-tools/adb" shell am start -n com.kaidevious.koswatchos/.MainActivity
+
+          BOOT=""
+          for i in $(seq 1 150); do
+            if ! kill -0 "$(cat /tmp/wear-emulator.pid)" 2>/dev/null; then
+              echo "::error::Emulator process exited during startup."
+              cat /tmp/wear-emulator.log
+              exit 1
+            fi
+            BOOT="$("$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
+            if [ "$BOOT" = "1" ]; then break; fi
+            if [ $((i % 15)) -eq 0 ]; then
+              echo "Still waiting for Wear OS boot (attempt $i/150)..."
+              "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 devices -l || true
+            fi
+            sleep 4
+          done
+
+          if [ "$BOOT" != "1" ]; then
+            echo "::error::Wear OS did not finish booting within 10 minutes."
+            echo "----- emulator output -----"
+            tail -n 250 /tmp/wear-emulator.log || true
+            echo "----- adb devices -----"
+            "$ANDROID_HOME/platform-tools/adb" devices -l || true
+            echo "----- boot properties -----"
+            "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell getprop | grep -E 'boot|init.svc' | tail -n 80 || true
+            echo "----- logcat -----"
+            "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 logcat -d -t 3000 2>/dev/null | tail -n 300 || true
+            exit 1
+          fi
+
+          echo "Wear OS boot completed."
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 install -r app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell am start -n com.kaidevious.koswatchos/.MainActivity
+          sleep 5
+          "$ANDROID_HOME/platform-tools/adb" -s emulator-5554 shell dumpsys activity activities | grep -m 1 "com.kaidevious.koswatchos" || true
 
       - name: Start password-protected noVNC
         env:
-          KOS_EMULATOR_VNC_PASSWORD: ${{ secrets.KOS_EMULATOR_VNC_PASSWORD }}
+          KOS_EMULATOR_VNC_PASSWORD: \${{ secrets.KOS_EMULATOR_VNC_PASSWORD }}
         run: |
           set -euo pipefail
-          if [ -z "$KOS_EMULATOR_VNC_PASSWORD" ] || [ "${#KOS_EMULATOR_VNC_PASSWORD}" -lt 6 ] || [ "${#KOS_EMULATOR_VNC_PASSWORD}" -gt 8 ]; then
+          if [ -z "$KOS_EMULATOR_VNC_PASSWORD" ] || [ "\${#KOS_EMULATOR_VNC_PASSWORD}" -lt 6 ] || [ "\${#KOS_EMULATOR_VNC_PASSWORD}" -gt 8 ]; then
             echo "::error::Add KOS_EMULATOR_VNC_PASSWORD as a 6-8 character repository Actions secret."
             exit 1
           fi
           x11vnc -storepasswd "$KOS_EMULATOR_VNC_PASSWORD" /tmp/vnc.pass >/dev/null
           x11vnc -display :99 -forever -shared -localhost \
-            -rfbauth /tmp/vnc.pass \
-            -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
-          echo $! > /tmp/x11vnc.pid
+            -rfbauth /tmp/vnc.pass -rfbport 5900 >/tmp/x11vnc.log 2>&1 &
+          echo $! >/tmp/x11vnc.pid
           websockify --web=/usr/share/novnc/ 6080 localhost:5900 >/tmp/websockify.log 2>&1 &
-          echo $! > /tmp/websockify.pid
-          sleep 3
+          echo $! >/tmp/websockify.pid
+          for i in $(seq 1 15); do
+            if curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null; then break; fi
+            sleep 1
+          done
           curl -fsS http://127.0.0.1:6080/vnc.html >/dev/null
+          kill -0 "$(cat /tmp/x11vnc.pid)"
+          kill -0 "$(cat /tmp/websockify.pid)"
 
       - name: Start zrok HTTPS share
         env:
-          ZROK_TOKEN: ${{ secrets.ZROK_TOKEN }}
+          ZROK_TOKEN: \${{ secrets.ZROK_TOKEN }}
         run: |
           set -euo pipefail
           if [ -z "$ZROK_TOKEN" ]; then
             echo "::error::Add ZROK_TOKEN as a repository Actions secret."
             exit 1
           fi
-          RELEASE_JSON="$(curl -fsSL https://api.github.com/repos/openziti/zrok/releases/latest)"
+          RELEASE_JSON="$(curl --retry 4 --retry-delay 3 -fsSL https://api.github.com/repos/openziti/zrok/releases/latest)"
           ZROK_ARCHIVE_URL="$(printf '%s' "$RELEASE_JSON" | jq -r '.assets[] | select(.name | test("linux.*amd64.*tar.gz$"; "i")) | .browser_download_url' | head -n 1)"
           if [ -z "$ZROK_ARCHIVE_URL" ] || [ "$ZROK_ARCHIVE_URL" = "null" ]; then
-            echo "::error::Could not find the latest official zrok2 Linux amd64 release archive."
+            echo "::error::Could not find the official zrok2 Linux amd64 release archive."
             exit 1
           fi
-          curl -fsSL "$ZROK_ARCHIVE_URL" -o /tmp/zrok2.tar.gz
+          curl --retry 4 --retry-delay 3 -fsSL "$ZROK_ARCHIVE_URL" -o /tmp/zrok2.tar.gz
           mkdir -p /tmp/zrok2-bin
           tar -xzf /tmp/zrok2.tar.gz -C /tmp/zrok2-bin
           ZROK_BIN="$(find /tmp/zrok2-bin -type f -name zrok2 -perm -u+x | head -n 1)"
-          if [ -z "$ZROK_BIN" ]; then
-            echo "::error::The official zrok2 archive did not contain zrok2."
-            exit 1
-          fi
+          test -n "$ZROK_BIN" || { echo "::error::zrok2 binary missing from release archive."; exit 1; }
           chmod +x "$ZROK_BIN"
           "$ZROK_BIN" enable "$ZROK_TOKEN" --headless
           "$ZROK_BIN" share public http://127.0.0.1:6080 --headless --force-local --open >/tmp/zrok-share.log 2>&1 &
-          echo $! > /tmp/zrok-share.pid
+          echo $! >/tmp/zrok-share.pid
+          SHARE_URL=""
           for i in $(seq 1 60); do
             SHARE_HOST="$(grep -Eo '[a-zA-Z0-9.-]+\.shares\.zrok\.io' /tmp/zrok-share.log | head -n 1 || true)"
-            if [ -n "$SHARE_HOST" ]; then
-              SHARE_URL="https://$SHARE_HOST"
-              break
-            fi
+            if [ -n "$SHARE_HOST" ]; then SHARE_URL="https://$SHARE_HOST"; break; fi
             if ! kill -0 "$(cat /tmp/zrok-share.pid)" 2>/dev/null; then
               cat /tmp/zrok-share.log
-              echo "::error::zrok public share exited before publishing its HTTPS hostname."
+              echo "::error::zrok exited before publishing its HTTPS address."
               exit 1
             fi
             sleep 2
           done
-          if [ -z "${SHARE_URL:-}" ]; then
+          if [ -z "$SHARE_URL" ]; then
             cat /tmp/zrok-share.log
-            echo "::error::Timed out waiting for zrok HTTPS hostname."
+            echo "::error::Timed out waiting for zrok HTTPS address."
             exit 1
           fi
           {
@@ -181,7 +217,7 @@ jobs:
             echo
             echo "**Wear OS emulator:** $SHARE_URL/vnc.html?autoconnect=true&resize=scale"
             echo
-            echo "VNC password: use the private KOS_EMULATOR_VNC_PASSWORD Actions secret. This session shuts down automatically after 30 minutes."
+            echo "VNC password: use the private KOS_EMULATOR_VNC_PASSWORD Actions secret. Session expires after 30 minutes."
           } >> "$GITHUB_STEP_SUMMARY"
           echo "Wear OS emulator URL: $SHARE_URL/vnc.html?autoconnect=true&resize=scale"
 
