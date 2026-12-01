@@ -198,18 +198,12 @@ jobs:
             echo "::error::Add ZROK_TOKEN as a repository Actions secret."
             exit 1
           fi
-          RELEASE_JSON="$(curl --retry 4 --retry-delay 3 -fsSL https://api.github.com/repos/openziti/zrok/releases/latest)"
-          ZROK_ARCHIVE_URL="$(printf '%s' "$RELEASE_JSON" | jq -r '.assets[] | select(.name | test("linux.*amd64.*tar.gz$"; "i")) | .browser_download_url' | head -n 1)"
-          if [ -z "$ZROK_ARCHIVE_URL" ] || [ "$ZROK_ARCHIVE_URL" = "null" ]; then
-            echo "::error::Could not find the official zrok2 Linux amd64 release archive."
-            exit 1
-          fi
-          curl --retry 4 --retry-delay 3 -fsSL "$ZROK_ARCHIVE_URL" -o /tmp/zrok2.tar.gz
-          mkdir -p /tmp/zrok2-bin
-          tar -xzf /tmp/zrok2.tar.gz -C /tmp/zrok2-bin
-          ZROK_BIN="$(find /tmp/zrok2-bin -type f -name zrok2 -perm -u+x | head -n 1)"
-          test -n "$ZROK_BIN" || { echo "::error::zrok2 binary missing from release archive."; exit 1; }
-          chmod +x "$ZROK_BIN"
+          # Use the official zrok2 Linux package installer instead of downloading
+          # release assets directly (GitHub asset downloads may return HTTP 403).
+          curl --retry 4 --retry-delay 3 -fsSL https://get.openziti.io/install.bash             | sudo bash -s zrok2
+          ZROK_BIN="$(command -v zrok2)"
+          test -x "$ZROK_BIN" || { echo "::error::Official zrok2 installer did not provide an executable."; exit 1; }
+          "$ZROK_BIN" version
           "$ZROK_BIN" enable "$ZROK_TOKEN" --headless
           "$ZROK_BIN" share public http://127.0.0.1:6080 --headless --force-local --open >/tmp/zrok-share.log 2>&1 &
           echo $! >/tmp/zrok-share.pid
