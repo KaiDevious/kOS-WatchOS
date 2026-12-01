@@ -32,7 +32,7 @@ jobs:
       - name: Build WatchOS APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Install Android SDK and Wear OS 5 emulator image
+      - name: Install Android SDK and Wear OS 5.1 emulator image
         run: |
           set -euo pipefail
           SDK_ROOT="$ANDROID_HOME"
@@ -47,12 +47,12 @@ jobs:
             "platforms;android-35" \
             "build-tools;35.0.0" \
             "emulator" \
-            "system-images;android-35;android-wear;x86_64"
+            "system-images;android-35-ext15;android-wear;x86_64"
           echo "ANDROID_AVD_HOME=$HOME/.android/avd" >> "$GITHUB_ENV"
           mkdir -p "$HOME/.android/avd"
           "$SDK_ROOT/cmdline-tools/latest/bin/avdmanager" create avd \
             --name kOS-WearOS \
-            --package "system-images;android-35;android-wear;x86_64" \
+            --package "system-images;android-35-ext15;android-wear;x86_64" \
             --device "wearos_large_round" \
             --force
           AVD_CONFIG="$HOME/.android/avd/kOS-WearOS.avd/config.ini"
