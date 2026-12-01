@@ -248,7 +248,7 @@ private fun WatchDashboard(batteryLevel: String) {
                 StatusCard(
                     title = "Today's steps",
                     value = if (permissionGranted) stepCount.toString() else "Permission needed",
-                    detail = if (permissionGranted) "$stepGoal-step goal · ${(stepCount * 100 / stepGoal).coerceAtMost(100)}% complete" else "Allow activity recognition"
+                    detail = if (permissionGranted) "Daily goal: $stepGoal steps" else "Allow activity recognition"
                 )
                 if (!permissionGranted) {
                     Button(onClick = {
