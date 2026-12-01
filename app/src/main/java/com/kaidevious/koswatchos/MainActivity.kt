@@ -111,9 +111,6 @@ private fun StatusCard(title: String, value: String, detail: String) {
     Card(
         onClick = {},
         modifier = Modifier.fillMaxWidth(),
-        backgroundPainter = androidx.compose.material.MaterialTheme.colors.surface.let {
-            androidx.compose.foundation.background(KosSurface)
-        }
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
